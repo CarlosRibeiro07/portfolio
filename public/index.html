@@ -38,9 +38,19 @@
 <h2>Habilidades</h2><ul class="tags"><li>Suporte técnico 1º e 2º nível</li><li>Gestão de chamados (SLA)</li><li>Manutenção de hardware e periféricos</li><li>Segurança da informação e LGPD</li><li>Rotinas de backup e antivírus</li><li>Controle de inventário de TI</li><li>Sistemas operacionais e redes</li><li>Banco de dados MySQL</li><li>Integração XML e Webservice</li><li>Power BI</li><li>Pacote Office</li></ul>
 <h2>Contato</h2><p>E-mail: <a id="c-email" href="#"></a><br><span id="c-local"></span></p></div></section>
 
-<section data-view id="v-entrar"><div class="lb"><h1>Área restrita</h1><p class="muted">Entre com o usuário e a senha enviados a você para ver os dashboards.</p>
-<label for="u">Usuário</label><input id="u" type="text" autocomplete="username"><label for="s">Senha</label><input id="s" type="password" autocomplete="current-password">
-<p id="erro" role="alert"></p><button class="btn" id="entrar" type="button">Entrar</button></div></section>
+<section data-view id="v-entrar"><div class="lb"><h1>Área restrita</h1><p class="muted">Entre com o usuário (ou e-mail) e a senha enviados a você para ver os dashboards.</p>
+<p id="login-ok" class="ok" role="status"></p>
+<label for="u">Usuário ou e-mail</label><input id="u" type="text" autocomplete="username"><label for="s">Senha</label><div class="pw"><input id="s" type="password" autocomplete="current-password"><button type="button" class="eye" aria-label="Mostrar senha" aria-pressed="false">Mostrar</button></div>
+<p id="erro" role="alert"></p><button class="btn" id="entrar" type="button">Entrar</button><p class="mt small"><a href="#esqueci">Esqueci minha senha</a></p></div></section>
+
+<section data-view id="v-esqueci"><div class="lb"><h1>Esqueci minha senha</h1><p class="muted">Informe o e-mail cadastrado. Se ele existir, enviaremos um link para criar uma nova senha.</p>
+<label for="fe">E-mail</label><input id="fe" type="email" autocomplete="email">
+<p id="esq-msg" role="alert"></p><button class="btn" id="esq-btn" type="button">Enviar link</button><p class="mt small"><a href="#entrar">Voltar para o login</a></p></div></section>
+
+<section data-view id="v-redefinir"><div class="lb"><h1>Nova senha</h1><p class="muted">Escolha uma nova senha de 8 a 72 caracteres.</p>
+<label for="n1">Nova senha</label><div class="pw"><input id="n1" type="password" autocomplete="new-password"><button type="button" class="eye" aria-label="Mostrar senha" aria-pressed="false">Mostrar</button></div>
+<label for="n2">Repita a nova senha</label><div class="pw"><input id="n2" type="password" autocomplete="new-password"><button type="button" class="eye" aria-label="Mostrar senha" aria-pressed="false">Mostrar</button></div>
+<p id="red-msg" role="alert"></p><button class="btn" id="red-btn" type="button">Salvar nova senha</button></div></section>
 
 <section data-view id="v-painel"><div class="app"><div class="side" id="side"></div><div class="panel" id="det"></div></div></section>
 

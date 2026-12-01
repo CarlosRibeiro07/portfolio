@@ -1,7 +1,7 @@
 (function () {
 "use strict";
 var $ = function (i) { return document.getElementById(i); };
-var me = null, cfg = {}, list = [], tel = "", cur = 0, tab = "perfil", armed = null, editId = null;
+var me = null, cfg = {}, list = [], tel = "", cur = 0, tab = "perfil", armed = null, editId = null, tokenReset = "";
 
 function el(t, p, k) {
   var e = document.createElement(t); p = p || {};
@@ -17,7 +17,7 @@ async function api(url, method, body) {
   if (!r.ok) { var er = new Error(d.erro || "Erro " + r.status); er.status = r.status; throw er; }
   return d;
 }
-function msg(t, bad) { var m = $("adm-msg"); m.textContent = t; m.className = bad ? "msg err" : "msg"; }
+function msg(t, bad) { var m = $("adm-msg"); m.textContent = t; m.className = bad ? "msg err" : "msg"; if (t) m.scrollIntoView({ block: "nearest" }); }
 function btn(t, f, c) { return el("button", { type: "button", class: "sm " + (c || ""), text: t, onclick: f }); }
 function shrink(file, max, cb) {
   var r = new FileReader();
@@ -26,6 +26,20 @@ function shrink(file, max, cb) {
       c.width = Math.round(im.width * k); c.height = Math.round(im.height * k); c.getContext("2d").drawImage(im, 0, 0, c.width, c.height); cb(c.toDataURL("image/jpeg", 0.82)); };
     im.onerror = function () { msg("Não foi possível ler essa imagem.", 1); }; im.src = r.result; };
   r.readAsDataURL(file);
+}
+
+// ---------- campo de senha com mostrar/ocultar ----------
+function eyeState(b, show) {
+  var i = b.previousElementSibling; i.type = show ? "text" : "password";
+  b.textContent = show ? "Ocultar" : "Mostrar"; b.setAttribute("aria-label", show ? "Ocultar senha" : "Mostrar senha"); b.setAttribute("aria-pressed", show ? "true" : "false");
+}
+document.addEventListener("click", function (ev) {
+  var b = ev.target.closest ? ev.target.closest(".eye") : null;
+  if (b) eyeState(b, b.previousElementSibling.type === "password");
+});
+function pwField(id, auto) {
+  return el("div", { class: "pw" }, [el("input", { id: id, type: "password", autocomplete: auto }),
+    el("button", { type: "button", class: "eye", "aria-label": "Mostrar senha", "aria-pressed": "false", text: "Mostrar" })]);
 }
 
 function renderPub() {
@@ -40,13 +54,13 @@ function renderPub() {
 }
 function renderPanel() {
   var s = $("side"); s.textContent = "";
-  s.append(el("p", { class: "hi", text: "Olá, " + (me ? me.username : "") }), el("p", { class: "muted", text: "Dashboards em Power BI" }));
+  s.append(el("p", { class: "hi", text: "Olá, " + (me ? me.nome : "") }), el("p", { class: "muted", text: "Dashboards em Power BI" }));
   if (cur >= list.length) cur = 0;
   list.forEach(function (d, i) { s.append(el("button", { type: "button", "aria-pressed": i === cur ? "true" : "false", text: d.titulo, onclick: function () { cur = i; renderPanel(); } })); });
   if (tel) s.append(el("p", { class: "muted", text: "Contato: " + tel }));
   s.append(el("button", { type: "button", text: "Sair", onclick: sair }));
   var p = $("det"); p.textContent = ""; var d = list[cur];
-  if (!d) { p.append(el("p", { text: "Nenhum dashboard disponível no momento." })); return; }
+  if (!d) { p.append(el("p", { text: "Nenhum dashboard liberado para o seu acesso no momento. Se você acredita que deveria ver algum, fale com o administrador." })); return; }
   p.append(el("h2", { text: d.titulo }), el("p", { class: "sector", text: d.setor }));
   if (d.ficticio) p.append(el("p", { class: "nota" }, [el("strong", { text: "Dados fictícios: " }), document.createTextNode("este dashboard foi feito com dados fictícios, criados para fins de estudo e demonstração.")]));
   p.append(d.imagem ? el("img", { class: "shot", src: d.imagem, alt: "Captura do dashboard " + d.titulo }) : el("div", { class: "shot", text: "Sem imagem" }), el("p", { text: d.descricao }));
@@ -57,9 +71,13 @@ async function loadPanel() {
   catch (e) { if (e.status === 401) { me = null; route(); } }
 }
 function route() {
-  var h = location.hash.slice(1) || "inicio", adm = me && me.role === "admin";
-  if (["inicio", "curriculo", "entrar", "painel", "admin"].indexOf(h) < 0) h = "inicio";
-  if (h === "painel" && !me) h = "entrar"; if (h === "entrar" && me) h = "painel"; if (h === "admin" && !adm) h = "inicio";
+  var raw = location.hash.slice(1) || "inicio";
+  // O link do e-mail traz o código depois de "redefinir="; ele é guardado e removido da barra de endereço.
+  if (raw.indexOf("redefinir=") === 0) { tokenReset = raw.slice(10); history.replaceState(null, "", "#redefinir"); raw = "redefinir"; }
+  var h = raw, adm = me && me.role === "admin";
+  if (["inicio", "curriculo", "entrar", "esqueci", "redefinir", "painel", "admin"].indexOf(h) < 0) h = "inicio";
+  if (h === "redefinir" && !tokenReset) h = "esqueci";
+  if (h === "painel" && !me) h = "entrar"; if ((h === "entrar" || h === "esqueci") && me) h = "painel"; if (h === "admin" && !adm) h = "inicio";
   if (location.hash !== "#" + h) history.replaceState(null, "", "#" + h);
   Array.prototype.forEach.call(document.querySelectorAll("[data-view]"), function (v) { v.classList.toggle("on", v.id === "v-" + h); });
   Array.prototype.forEach.call(document.querySelectorAll("[data-nav]"), function (a) { if (a.dataset.nav === h) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current"); });
@@ -67,18 +85,52 @@ function route() {
   if (h === "painel") loadPanel(); if (h === "admin") renderAdmin(); window.scrollTo(0, 0);
 }
 async function entrar() {
-  try { var d = await api("/api/login", "POST", { username: $("u").value, password: $("s").value }); me = d.user; $("s").value = ""; $("erro").textContent = ""; location.hash = "#painel"; route(); }
+  try { var d = await api("/api/login", "POST", { username: $("u").value, password: $("s").value }); me = d.user; $("s").value = ""; $("erro").textContent = ""; $("login-ok").textContent = ""; location.hash = "#painel"; route(); }
   catch (e) { $("erro").textContent = e.message; }
 }
 async function sair() { try { await api("/api/logout", "POST", {}); } catch (e) {} me = null; list = []; location.hash = "#inicio"; route(); }
+async function esqueci() {
+  var m = $("esq-msg"), b = $("esq-btn"); m.className = ""; m.textContent = ""; b.disabled = true;
+  try { var d = await api("/api/esqueci", "POST", { email: $("fe").value }); m.className = "ok"; m.textContent = d.msg; }
+  catch (e) { m.textContent = e.message; }
+  b.disabled = false;
+}
+async function redefinir() {
+  var m = $("red-msg"); m.textContent = "";
+  if ($("n1").value !== $("n2").value) { m.textContent = "As senhas não são iguais."; return; }
+  try {
+    await api("/api/redefinir", "POST", { token: tokenReset, password: $("n1").value });
+    tokenReset = ""; $("n1").value = ""; $("n2").value = ""; me = null;
+    $("login-ok").textContent = "Senha alterada. Entre com a nova senha."; location.hash = "#entrar"; route();
+  } catch (e) { m.textContent = e.message; }
+}
 
 // ---------- administração ----------
+function field(w, label, key, o) {
+  o = o || {}; var id = "a-" + key, i = o.ta ? el("textarea", { id: id, rows: o.rows || 3 }) : el("input", { id: id, type: o.type || "text", disabled: o.disabled });
+  i.value = w[key] == null ? "" : w[key]; i.addEventListener("input", function () { w[key] = i.value; });
+  return el("div", {}, [el("label", { for: id, text: label }), i]);
+}
+function checkbox(label, on, f) { var c = el("input", { type: "checkbox", checked: on, onchange: function () { f(c.checked); } }); return el("label", { class: "ck" }, [c, document.createTextNode(label)]); }
+function checks(title, opts, sel, vazio) {
+  var box = el("fieldset", { class: "chk" }, [el("legend", { text: title })]);
+  if (!opts.length) box.append(el("p", { class: "muted none", text: vazio }));
+  opts.forEach(function (o) { box.append(checkbox(o.nome, sel.indexOf(o.id) >= 0, function (on) { var k = sel.indexOf(o.id); if (on && k < 0) sel.push(o.id); if (!on && k >= 0) sel.splice(k, 1); })); });
+  return box;
+}
+function fmtData(s) { return s ? s.split("-").reverse().join("/") : ""; }
+function novaSenha() { var A = "abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789", a = new Uint8Array(12); crypto.getRandomValues(a); return Array.prototype.map.call(a, function (x) { return A[x % A.length]; }).join("") + "#7"; }
+function apagar(chave, url, texto, volta) {
+  var a = armed === chave;
+  return btn(a ? "Confirmar exclusão" : "Excluir", async function () {
+    if (!a) { armed = chave; renderAdmin(); return; }
+    try { await api(url, "DELETE"); armed = null; await renderAdmin(); msg(texto); } catch (e) { msg(e.message, 1); } }, "danger");
+}
+
 function tabPerfil(b) {
   var d = Object.assign({}, cfg, { tel: tel });
   [["Nome", "nome"], ["Cargo", "cargo"], ["Cidade", "local"], ["Apresentação", "intro", 1], ["E-mail público", "email"], ["Telefone (só aparece depois do login)", "tel"], ["LinkedIn (https://...)", "linkedin"], ["GitHub (https://...)", "github"]].forEach(function (f) {
-    var id = "f-" + f[1], i = f[2] ? el("textarea", { id: id, rows: 4 }) : el("input", { id: id, type: "text" });
-    i.value = d[f[1]] || ""; i.addEventListener("input", function () { d[f[1]] = i.value; });
-    b.append(el("div", {}, [el("label", { for: id, text: f[0] }), i]));
+    b.append(field(d, f[0], f[1], { ta: f[2], rows: 4 }));
   });
   var fi = el("input", { id: "ph", type: "file", accept: "image/*", onchange: function () { if (fi.files[0]) shrink(fi.files[0], 700, function (u) { d.foto = u; pv.textContent = "Nova foto carregada. Clique em Salvar perfil."; }); } });
   var pv = el("p", { class: "muted small", text: d.foto ? "Foto atual mantida." : "Sem foto." });
@@ -87,59 +139,113 @@ function tabPerfil(b) {
     try { cfg = await api("/api/admin/cfg", "PUT", d); tel = cfg.tel; delete cfg.tel; renderPub(); msg("Perfil salvo."); } catch (e) { msg(e.message, 1); } } }),
     d.foto ? btn("Remover foto", function () { d.foto = ""; pv.textContent = "Foto será removida ao salvar."; }, "danger") : null]));
 }
+
 async function tabUsers(b) {
-  var us = (await api("/api/admin/users")).items;
-  b.append(el("p", { class: "muted", text: "Quem pode entrar. As senhas ficam protegidas no banco e não podem ser lidas por ninguém." }));
+  var r = await Promise.all([api("/api/admin/users"), api("/api/admin/grupos")]);
+  var us = r[0].items, gs = r[1].items.filter(function (g) { return !g.sistema; }), gn = {};
+  gs.forEach(function (g) { gn[g.id] = g.nome; });
+  if (editId !== null) return formUser(b, us, gs);
+  b.append(el("p", { class: "muted", text: "Quem pode entrar e o que cada um enxerga (pelos grupos de acesso). As senhas ficam protegidas no banco e não podem ser lidas por ninguém." }),
+    el("div", { class: "acts" }, [el("button", { type: "button", class: "btn", text: "Novo usuário", onclick: function () { editId = 0; renderAdmin(); } })]), el("p"));
   us.forEach(function (u) {
-    var a = armed === "u" + u.id;
-    b.append(el("div", { class: "row" }, [el("span", { text: u.username + (u.role === "admin" ? " (administrador)" : "") }),
-      u.id === me.id ? el("span", { class: "muted small", text: "você" }) : btn(a ? "Confirmar exclusão" : "Excluir", async function () {
-        if (!a) { armed = "u" + u.id; renderAdmin(); return; }
-        try { await api("/api/admin/users/" + u.id, "DELETE"); armed = null; await renderAdmin(); msg("Usuário excluído."); } catch (e) { msg(e.message, 1); } }, "danger")]));
+    var eAdm = u.role === "admin", det = [u.username, u.email || "sem e-mail (não consegue recuperar a senha)"], st = [];
+    if (u.empresa) det.push(u.empresa);
+    if (eAdm) st.push("Administrador: grupo admin, todos os acessos");
+    else st.push(u.grupos.length ? "Grupos: " + u.grupos.map(function (i) { return gn[i]; }).filter(Boolean).join(", ") : "Sem grupos (não vê nenhuma tela)");
+    if (!u.ativo) st.push("INATIVO"); if (u.expira_em) st.push("válido até " + fmtData(u.expira_em));
+    b.append(el("div", { class: "row" }, [el("span", { class: "info" }, [el("strong", { text: u.nome || u.username }), el("span", { class: "muted small", text: det.join(" · ") }), el("span", { class: "muted small", text: st.join(" · ") })]),
+      el("span", { class: "acts" }, [btn("Editar", function () { editId = u.id; renderAdmin(); }), eAdm ? null : apagar("u" + u.id, "/api/admin/users/" + u.id, "Usuário excluído.")])]));
   });
-  var iu = el("input", { id: "nu", type: "text", autocomplete: "off" }), ip = el("input", { id: "np", type: "text", autocomplete: "off" }), ia = el("input", { id: "na", type: "checkbox" });
-  b.append(el("div", { class: "form" }, [el("h3", { text: "Criar ou redefinir usuário" }), el("label", { for: "nu", text: "Usuário" }), iu, el("label", { for: "np", text: "Senha (8 a 72 caracteres)" }), ip,
-    el("label", { class: "ck", for: "na" }, [ia, document.createTextNode("Administrador (acesso a este painel)")]),
-    el("div", { class: "acts mt" }, [btn("Gerar senha", function () { var a = new Uint8Array(8); crypto.getRandomValues(a); ip.value = Array.prototype.map.call(a, function (x) { return x.toString(16).padStart(2, "0"); }).join("") + "A#"; }),
-      btn("Salvar usuário", async function () {
-        try { await api("/api/admin/users", "POST", { username: iu.value, password: ip.value, role: ia.checked ? "admin" : "viewer" });
-          var u = iu.value.trim().toLowerCase(), p = ip.value; await renderAdmin(); msg("Salvo: usuário " + u + ", senha " + p + ". Anote agora; depois disso a senha não pode ser consultada."); }
-        catch (e) { msg(e.message, 1); } })])]));
 }
-async function tabDash(b) {
-  list = (await api("/api/dashboards")).items;
-  var move = async function (id, dir) { try { await api("/api/admin/dashboards/" + id + "/move", "POST", { dir: dir }); renderAdmin(); } catch (e) { msg(e.message, 1); } };
-  list.forEach(function (d) {
-    var a = armed === "d" + d.id;
-    b.append(el("div", { class: "row" }, [el("span", { text: d.titulo + (d.setor ? " · " + d.setor : "") }), el("span", { class: "acts" }, [
-      btn("Subir", function () { move(d.id, -1); }), btn("Descer", function () { move(d.id, 1); }), btn("Editar", function () { editId = d.id; renderAdmin(); }),
-      btn(a ? "Confirmar exclusão" : "Excluir", async function () {
-        if (!a) { armed = "d" + d.id; renderAdmin(); return; }
-        try { await api("/api/admin/dashboards/" + d.id, "DELETE"); armed = null; await renderAdmin(); msg("Dashboard excluído."); } catch (e) { msg(e.message, 1); } }, "danger")])]));
+function formUser(b, us, gs) {
+  var u = us.find(function (x) { return x.id === editId; }), novo = !u, eAdm = !!u && u.role === "admin";
+  var w = u ? { username: u.username, nome: u.nome, email: u.email || "", empresa: u.empresa, ativo: u.ativo, expira_em: u.expira_em || "", grupos: u.grupos.slice() }
+            : { username: "", nome: "", email: "", empresa: "", ativo: true, expira_em: "", grupos: [] };
+  var pbox = pwField("a-pw", "new-password"), pin = pbox.querySelector("input");
+  b.append(el("div", { class: "form wide" }, [el("h3", { text: novo ? "Novo usuário" : "Editar usuário" }),
+    el("div", { class: "grid2" }, [field(w, "Nome", "nome"), field(w, "Usuário (login)", "username", { disabled: !novo }), field(w, "E-mail (recebe o link para redefinir a senha)", "email", { type: "email" }), field(w, "Empresa", "empresa")]),
+    el("label", { for: "a-pw", text: novo ? "Senha (8 a 72 caracteres)" : "Nova senha (deixe em branco para manter a atual)" }), pbox,
+    el("div", { class: "acts mt" }, [btn("Gerar senha", function () { pin.value = novaSenha(); eyeState(pbox.querySelector(".eye"), true); })]),
+    eAdm ? el("p", { class: "muted small mt", text: "Administrador: pertence ao grupo admin (todos os acessos), não tem validade e não pode ser desativado ou excluído." })
+         : el("div", {}, [el("p"), checkbox("Usuário ativo (pode entrar)", w.ativo, function (on) { w.ativo = on; }), field(w, "Válido até (opcional; depois dessa data o acesso é bloqueado)", "expira_em", { type: "date" }),
+             checks("Grupos de acesso", gs, w.grupos, "Nenhum grupo criado ainda. Crie na aba Grupos.")]),
+    el("div", { class: "acts mt" }, [el("button", { type: "button", class: "btn", text: "Salvar usuário", onclick: async function () {
+      var body = { nome: w.nome, username: w.username, email: w.email, empresa: w.empresa, password: pin.value, ativo: w.ativo, expira_em: w.expira_em, grupos: w.grupos };
+      try { if (novo) await api("/api/admin/users", "POST", body); else await api("/api/admin/users/" + u.id, "PUT", body);
+        var l = String(w.username).trim().toLowerCase(), senha = pin.value; editId = null; await renderAdmin();
+        msg("Usuário salvo." + (senha ? " Login: " + l + " | senha: " + senha + ". Anote agora; depois disso a senha não pode ser consultada." : "")); }
+      catch (e) { msg(e.message, 1); } } }),
+      btn("Cancelar", function () { editId = null; renderAdmin(); })])]));
+}
+
+async function tabGrupos(b) {
+  var r = await api("/api/admin/grupos"), gs = r.items;
+  if (editId !== null) return formGrupo(b, gs, r.telas);
+  b.append(el("p", { class: "muted", text: "O grupo define quais telas quem pertence a ele enxerga. Um usuário pode estar em vários grupos (por exemplo, um por área). Os grupos de cada usuário são escolhidos na aba Usuários. O grupo admin é fixo: só o usuário admin pertence a ele e vê tudo." }),
+    el("div", { class: "acts" }, [el("button", { type: "button", class: "btn", text: "Novo grupo", onclick: function () { editId = 0; renderAdmin(); } })]), el("p"));
+  gs.forEach(function (g) {
+    b.append(el("div", { class: "row" }, [el("span", { class: "info" }, [el("strong", { text: g.nome + (g.sistema ? " (fixo)" : "") }), g.descricao ? el("span", { class: "muted small", text: g.descricao }) : null,
+      el("span", { class: "muted small", text: g.sistema ? "Todas as telas · 1 usuário" : g.telas.length + " tela(s) · " + g.membros + " usuário(s)" })]),
+      g.sistema ? null : el("span", { class: "acts" }, [btn("Editar", function () { editId = g.id; renderAdmin(); }), apagar("g" + g.id, "/api/admin/grupos/" + g.id, "Grupo excluído. Quem estava nele perdeu o acesso concedido por ele.")])]));
   });
-  var d = list.find(function (x) { return x.id === editId; }) || { id: null, titulo: "", setor: "", descricao: "", link: "", imagem: "", ficticio: true };
-  var w = { titulo: d.titulo, setor: d.setor, descricao: d.descricao, link: d.link, imagem: d.imagem, ficticio: d.ficticio };
-  var T = function (label, k, ta) { var id = "d-" + k, i = ta ? el("textarea", { id: id, rows: 4 }) : el("input", { id: id, type: "text" }); i.value = w[k]; i.addEventListener("input", function () { w[k] = i.value; }); return [el("label", { for: id, text: label }), i]; };
+}
+function formGrupo(b, gs, ts) {
+  var g = gs.find(function (x) { return x.id === editId; }), novo = !g;
+  var w = g ? { nome: g.nome, descricao: g.descricao, telas: g.telas.slice() } : { nome: "", descricao: "", telas: [] };
+  var dd = ts.filter(function (t) { return t.tipo === "dashboard"; }), pg = ts.filter(function (t) { return t.tipo !== "dashboard"; });
+  b.append(el("div", { class: "form wide" }, [el("h3", { text: novo ? "Novo grupo" : "Editar grupo" }), field(w, "Nome do grupo (por exemplo: Vendas, RH, Financeiro)", "nome"), field(w, "Descrição (opcional)", "descricao"),
+    checks("Dashboards que o grupo pode ver", dd, w.telas, "Nenhum dashboard cadastrado ainda."),
+    pg.length ? checks("Outras telas do sistema", pg, w.telas, "") : null,
+    el("div", { class: "acts mt" }, [el("button", { type: "button", class: "btn", text: "Salvar grupo", onclick: async function () {
+      try { if (novo) await api("/api/admin/grupos", "POST", w); else await api("/api/admin/grupos/" + g.id, "PUT", w); editId = null; await renderAdmin(); msg("Grupo salvo."); } catch (e) { msg(e.message, 1); } } }),
+      btn("Cancelar", function () { editId = null; renderAdmin(); })])]));
+}
+
+async function tabDash(b) {
+  var r = await Promise.all([api("/api/admin/dashboards"), api("/api/admin/grupos")]);
+  var ds = r[0].items, gs = r[1].items.filter(function (g) { return !g.sistema; }), gn = {};
+  gs.forEach(function (g) { gn[g.id] = g.nome; });
+  if (editId !== null) return formDash(b, ds, gs);
+  var move = async function (id, dir) { try { await api("/api/admin/dashboards/" + id + "/move", "POST", { dir: dir }); renderAdmin(); } catch (e) { msg(e.message, 1); } };
+  b.append(el("p", { class: "muted", text: "Cadastre, edite ou exclua os dashboards. Cada dashboard só aparece para os grupos marcados nele (o admin vê todos)." }),
+    el("div", { class: "acts" }, [el("button", { type: "button", class: "btn", text: "Novo dashboard", onclick: function () { editId = 0; renderAdmin(); } })]), el("p"));
+  if (!ds.length) b.append(el("p", { class: "muted", text: "Nenhum dashboard cadastrado ainda." }));
+  ds.forEach(function (d) {
+    var gx = d.grupos.map(function (i) { return gn[i]; }).filter(Boolean);
+    b.append(el("div", { class: "row" }, [el("span", { class: "info" }, [el("strong", { text: d.titulo + (d.setor ? " · " + d.setor : "") }), el("span", { class: "muted small", text: gx.length ? "Grupos: " + gx.join(", ") : "Nenhum grupo marcado: só o admin vê" })]),
+      el("span", { class: "acts" }, [btn("Subir", function () { move(d.id, -1); }), btn("Descer", function () { move(d.id, 1); }), btn("Editar", function () { editId = d.id; renderAdmin(); }),
+        apagar("d" + d.id, "/api/admin/dashboards/" + d.id, "Dashboard excluído.")])]));
+  });
+}
+function formDash(b, ds, gs) {
+  var d = ds.find(function (x) { return x.id === editId; }), novo = !d;
+  var w = d ? { titulo: d.titulo, setor: d.setor, descricao: d.descricao, link: d.link, imagem: d.imagem, ficticio: d.ficticio, grupos: d.grupos.slice() }
+            : { titulo: "", setor: "", descricao: "", link: "", imagem: "", ficticio: true, grupos: [] };
   var pv = el("p", { class: "muted small", text: w.imagem ? "Imagem atual mantida." : "Sem imagem." });
-  var fi = el("input", { id: "d-img", type: "file", accept: "image/*", onchange: function () { if (fi.files[0]) shrink(fi.files[0], 1280, function (u) { w.imagem = u; pv.textContent = "Nova imagem carregada."; }); } });
-  var ck = el("input", { id: "d-fic", type: "checkbox", checked: w.ficticio, onchange: function () { w.ficticio = ck.checked; } });
-  b.append(el("div", { class: "form" }, [el("h3", { text: d.id ? "Editar dashboard" : "Novo dashboard" })].concat(T("Título", "titulo"), T("Setor da empresa", "setor"), T("Descrição (problema, indicadores, o que a análise mostrou)", "descricao", 1), T("Link do Power BI (https://)", "link"),
-    [el("label", { for: "d-img", text: "Captura de tela" }), fi, pv, el("label", { class: "ck", for: "d-fic" }, [ck, document.createTextNode("Este dashboard usa dados fictícios (mostra o aviso ao visitante)")]),
+  var fi = el("input", { id: "a-img", type: "file", accept: "image/*", onchange: function () { if (fi.files[0]) shrink(fi.files[0], 1280, function (u) { w.imagem = u; pv.textContent = "Nova imagem carregada."; }); } });
+  b.append(el("div", { class: "form wide" }, [el("h3", { text: novo ? "Novo dashboard" : "Editar dashboard" }), field(w, "Título", "titulo"), field(w, "Setor da empresa", "setor"),
+    field(w, "Descrição (problema, indicadores, o que a análise mostrou)", "descricao", { ta: 1, rows: 4 }), field(w, "Link do Power BI (https://)", "link"),
+    el("label", { for: "a-img", text: "Captura de tela" }), fi, pv, el("p"), checkbox("Este dashboard usa dados fictícios (mostra o aviso ao visitante)", w.ficticio, function (on) { w.ficticio = on; }),
+    checks("Grupos com acesso a este dashboard", gs, w.grupos, "Nenhum grupo criado ainda. Crie na aba Grupos; sem grupos, só o admin vê este dashboard."),
     el("div", { class: "acts mt" }, [el("button", { type: "button", class: "btn", text: "Salvar dashboard", onclick: async function () {
-      try { if (d.id) await api("/api/admin/dashboards/" + d.id, "PUT", w); else await api("/api/admin/dashboards", "POST", w); editId = null; await renderAdmin(); msg("Dashboard salvo."); } catch (e) { msg(e.message, 1); } } }),
-      d.id ? btn("Cancelar edição", function () { editId = null; renderAdmin(); }) : null])])));
+      try { if (novo) await api("/api/admin/dashboards", "POST", w); else await api("/api/admin/dashboards/" + d.id, "PUT", w); editId = null; await renderAdmin(); msg("Dashboard salvo."); } catch (e) { msg(e.message, 1); } } }),
+      btn("Cancelar", function () { editId = null; renderAdmin(); })])]));
 }
 async function renderAdmin() {
   var b = $("adm"); b.textContent = ""; msg("");
-  b.append(el("div", { class: "tabs" }, [["perfil", "Perfil"], ["users", "Usuários"], ["dash", "Dashboards"]].map(function (x) {
+  b.append(el("div", { class: "tabs" }, [["perfil", "Perfil"], ["users", "Usuários"], ["grupos", "Grupos"], ["dash", "Dashboards"]].map(function (x) {
     return el("button", { type: "button", "aria-pressed": tab === x[0] ? "true" : "false", text: x[1], onclick: function () { tab = x[0]; armed = null; editId = null; renderAdmin(); } }); })));
   var c = el("div"); b.append(c);
-  try { if (tab === "perfil") { tel = tel || (await api("/api/dashboards")).tel || ""; tabPerfil(c); } else if (tab === "users") await tabUsers(c); else await tabDash(c); }
-  catch (e) { msg(e.message, 1); }
+  try { if (tab === "perfil") { tel = tel || (await api("/api/dashboards")).tel || ""; tabPerfil(c); } else if (tab === "users") await tabUsers(c); else if (tab === "grupos") await tabGrupos(c); else await tabDash(c); }
+  catch (e) { if (e.status === 401) { me = null; route(); } else msg(e.message, 1); }
 }
 
 $("entrar").addEventListener("click", entrar);
 $("s").addEventListener("keydown", function (ev) { if (ev.key === "Enter") entrar(); });
+$("esq-btn").addEventListener("click", esqueci);
+$("fe").addEventListener("keydown", function (ev) { if (ev.key === "Enter") esqueci(); });
+$("red-btn").addEventListener("click", redefinir);
+$("n2").addEventListener("keydown", function (ev) { if (ev.key === "Enter") redefinir(); });
 window.addEventListener("hashchange", route);
 (async function () {
   try { var r = await Promise.all([api("/api/public"), api("/api/me")]); cfg = r[0]; me = r[1].user; } catch (e) { cfg = { nome: "José Carlos Ribeiro dos Santos", cargo: "", local: "", intro: "", email: "" }; }
