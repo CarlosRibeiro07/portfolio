@@ -74,15 +74,31 @@ function route() {
   var raw = location.hash.slice(1) || "inicio";
   // O link do e-mail traz o código depois de "redefinir="; ele é guardado e removido da barra de endereço.
   if (raw.indexOf("redefinir=") === 0) { tokenReset = raw.slice(10); history.replaceState(null, "", "#redefinir"); raw = "redefinir"; }
-  var h = raw, adm = me && me.role === "admin";
-  if (["inicio", "curriculo", "entrar", "esqueci", "redefinir", "painel", "admin"].indexOf(h) < 0) h = "inicio";
+  var h = raw, alvo = null, adm = me && me.role === "admin";
+  if (h === "areas") { h = "inicio"; alvo = "areas"; } else if (h === "contato") { h = "curriculo"; alvo = "contato"; }
+  if (["inicio", "curriculo", "entrar", "esqueci", "redefinir", "painel", "admin"].indexOf(h) < 0) { h = "inicio"; alvo = null; }
   if (h === "redefinir" && !tokenReset) h = "esqueci";
   if (h === "painel" && !me) h = "entrar"; if ((h === "entrar" || h === "esqueci") && me) h = "painel"; if (h === "admin" && !adm) h = "inicio";
-  if (location.hash !== "#" + h) history.replaceState(null, "", "#" + h);
+  var hash = alvo && (h === "inicio" || h === "curriculo") ? raw : h;
+  if (location.hash !== "#" + hash) history.replaceState(null, "", "#" + hash);
   Array.prototype.forEach.call(document.querySelectorAll("[data-view]"), function (v) { v.classList.toggle("on", v.id === "v-" + h); });
-  Array.prototype.forEach.call(document.querySelectorAll("[data-nav]"), function (a) { if (a.dataset.nav === h) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current"); });
+  Array.prototype.forEach.call(document.querySelectorAll("[data-nav]"), function (a) { if (a.dataset.nav === hash) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current"); });
   var n = $("navlogin"); n.textContent = me ? "Meu painel" : "Entrar"; n.setAttribute("href", me ? "#painel" : "#entrar"); $("navadm").hidden = !adm;
-  if (h === "painel") loadPanel(); if (h === "admin") renderAdmin(); window.scrollTo(0, 0);
+  if (h === "painel") loadPanel(); if (h === "admin") renderAdmin();
+  var t = alvo && $(alvo); if (t) t.scrollIntoView(); else window.scrollTo(0, 0);
+}
+async function carregaDestaques() {
+  try {
+    var d = await api("/api/destaques"), box = $("spot-list"); box.textContent = "";
+    d.items.forEach(function (x) {
+      box.append(el("article", { class: "spotcard" }, [
+        el("div", {}, [el("h3", { text: x.titulo }), x.setor ? el("p", { class: "sector", text: x.setor }) : null,
+          x.ficticio ? el("p", { class: "nota" }, [el("strong", { text: "Dados fictícios: " }), document.createTextNode("criados para estudo e demonstração.")]) : null,
+          el("p", { text: x.descricao }), https(x.link) ? el("a", { class: "btn", href: x.link, target: "_blank", rel: "noopener", text: "Abrir no Power BI" }) : null]),
+        x.imagem ? el("img", { class: "shot", src: x.imagem, alt: "Captura do dashboard " + x.titulo }) : el("div", { class: "shot", text: "Sem imagem" })]));
+    });
+    $("destaque").hidden = !d.items.length;
+  } catch (e) {}
 }
 async function entrar() {
   try { var d = await api("/api/login", "POST", { username: $("u").value, password: $("s").value }); me = d.user; $("s").value = ""; $("erro").textContent = ""; $("login-ok").textContent = ""; location.hash = "#painel"; route(); }
@@ -212,20 +228,21 @@ async function tabDash(b) {
   if (!ds.length) b.append(el("p", { class: "muted", text: "Nenhum dashboard cadastrado ainda." }));
   ds.forEach(function (d) {
     var gx = d.grupos.map(function (i) { return gn[i]; }).filter(Boolean);
-    b.append(el("div", { class: "row" }, [el("span", { class: "info" }, [el("strong", { text: d.titulo + (d.setor ? " · " + d.setor : "") }), el("span", { class: "muted small", text: gx.length ? "Grupos: " + gx.join(", ") : "Nenhum grupo marcado: só o admin vê" })]),
+    b.append(el("div", { class: "row" }, [el("span", { class: "info" }, [el("strong", { text: d.titulo + (d.setor ? " · " + d.setor : "") }), el("span", { class: "muted small", text: (gx.length ? "Grupos: " + gx.join(", ") : "Nenhum grupo marcado: só o admin vê") + (d.publico ? " · ABERTO na página inicial" : "") })]),
       el("span", { class: "acts" }, [btn("Subir", function () { move(d.id, -1); }), btn("Descer", function () { move(d.id, 1); }), btn("Editar", function () { editId = d.id; renderAdmin(); }),
         apagar("d" + d.id, "/api/admin/dashboards/" + d.id, "Dashboard excluído.")])]));
   });
 }
 function formDash(b, ds, gs) {
   var d = ds.find(function (x) { return x.id === editId; }), novo = !d;
-  var w = d ? { titulo: d.titulo, setor: d.setor, descricao: d.descricao, link: d.link, imagem: d.imagem, ficticio: d.ficticio, grupos: d.grupos.slice() }
-            : { titulo: "", setor: "", descricao: "", link: "", imagem: "", ficticio: true, grupos: [] };
+  var w = d ? { titulo: d.titulo, setor: d.setor, descricao: d.descricao, link: d.link, imagem: d.imagem, ficticio: d.ficticio, publico: !!d.publico, grupos: d.grupos.slice() }
+            : { titulo: "", setor: "", descricao: "", link: "", imagem: "", ficticio: true, publico: false, grupos: [] };
   var pv = el("p", { class: "muted small", text: w.imagem ? "Imagem atual mantida." : "Sem imagem." });
   var fi = el("input", { id: "a-img", type: "file", accept: "image/*", onchange: function () { if (fi.files[0]) shrink(fi.files[0], 1280, function (u) { w.imagem = u; pv.textContent = "Nova imagem carregada."; }); } });
   b.append(el("div", { class: "form wide" }, [el("h3", { text: novo ? "Novo dashboard" : "Editar dashboard" }), field(w, "Título", "titulo"), field(w, "Setor da empresa", "setor"),
     field(w, "Descrição (problema, indicadores, o que a análise mostrou)", "descricao", { ta: 1, rows: 4 }), field(w, "Link do Power BI (https://)", "link"),
     el("label", { for: "a-img", text: "Captura de tela" }), fi, pv, el("p"), checkbox("Este dashboard usa dados fictícios (mostra o aviso ao visitante)", w.ficticio, function (on) { w.ficticio = on; }),
+    checkbox("Mostrar na página inicial, aberto a todos (sem login)", w.publico, function (on) { w.publico = on; }), el("p", { class: "muted small", text: "Se marcado, qualquer visitante vê o título, a descrição, a imagem e o link deste dashboard." }),
     checks("Grupos com acesso a este dashboard", gs, w.grupos, "Nenhum grupo criado ainda. Crie na aba Grupos; sem grupos, só o admin vê este dashboard."),
     el("div", { class: "acts mt" }, [el("button", { type: "button", class: "btn", text: "Salvar dashboard", onclick: async function () {
       try { if (novo) await api("/api/admin/dashboards", "POST", w); else await api("/api/admin/dashboards/" + d.id, "PUT", w); editId = null; await renderAdmin(); msg("Dashboard salvo."); } catch (e) { msg(e.message, 1); } } }),
@@ -249,6 +266,6 @@ $("n2").addEventListener("keydown", function (ev) { if (ev.key === "Enter") rede
 window.addEventListener("hashchange", route);
 (async function () {
   try { var r = await Promise.all([api("/api/public"), api("/api/me")]); cfg = r[0]; me = r[1].user; } catch (e) { cfg = { nome: "José Carlos Ribeiro dos Santos", cargo: "", local: "", intro: "", email: "" }; }
-  renderPub(); route();
+  renderPub(); route(); carregaDestaques();
 })();
 })();

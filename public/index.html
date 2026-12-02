@@ -6,22 +6,25 @@
 <title>José Carlos Ribeiro dos Santos | Portfólio</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@400;600&family=Source+Serif+4:wght@600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/style.css">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Source+Serif+4:wght@600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/style.css?v=3">
 </head>
 <body>
 <header><div class="bar"><a class="brand" id="brand" href="#inicio">José Carlos</a>
-<nav aria-label="Principal"><a href="#inicio" data-nav="inicio">Início</a><a href="#curriculo" data-nav="curriculo">Currículo</a><a href="#admin" data-nav="admin" id="navadm" hidden>Admin</a></nav>
+<nav aria-label="Principal"><a href="#inicio" data-nav="inicio">Início</a><a href="#areas" data-nav="areas">Áreas</a><a href="#curriculo" data-nav="curriculo">Currículo</a><a href="#contato" data-nav="contato">Contato</a><a href="#admin" data-nav="admin" id="navadm" hidden>Admin</a></nav>
 <a class="login" href="#entrar" id="navlogin">Entrar</a></div></header>
 <div class="wrap">
-<section data-view id="v-inicio"><div class="hero"><div class="photo" id="foto" role="img" aria-label="Foto profissional"></div><div>
+<section data-view id="v-inicio"><div class="hero"><div>
 <p class="eyebrow">Portfólio profissional</p><h1 id="h-nome"></h1><p class="role" id="h-cargo"></p><p id="h-intro"></p><p class="muted" id="h-local"></p>
-<div class="btns"><a class="btn" href="#curriculo">Ver currículo</a><span id="h-links" class="btns nomt"></span></div></div></div>
+<div class="btns"><a class="btn" href="#curriculo">Ver currículo</a><a class="btn alt" href="#areas">Ver áreas de atuação</a><span id="h-links" class="btns nomt"></span></div></div>
+<div class="photo" id="foto" role="img" aria-label="Foto profissional"></div></div>
+<div class="areas" id="areas"><h2>Áreas de atuação</h2><p class="sub">Cada área tem os seus projetos. Novas áreas entram aqui.</p>
 <div class="cards">
-<article><h3>Suporte técnico de TI</h3><p>Atendimento de 1º e 2º nível, gestão de chamados com SLA, manutenção de equipamentos e orientação de usuários.</p></article>
-<article><h3>Dados e Power BI</h3><p>Dashboards que transformam informações de diferentes setores da empresa em indicadores claros. Ficam na área restrita, com acesso enviado por e-mail.</p></article>
-<article><h3>Segurança e sistemas</h3><p>Gestão de acessos, backups, antivírus e LGPD, além de integrações via XML e Webservice.</p></article>
-</div></section>
+<article><span class="num">01</span><h3>Suporte técnico de TI</h3><p>Atendimento, gestão de chamados e orientação de usuários.</p></article>
+<article><span class="num">02</span><h3>Dados e Power BI</h3><p>Dashboards com informações de diferentes setores de empresas. Ficam na área restrita, com acesso enviado por e-mail.</p><a href="#painel">Ver dashboards</a></article>
+<article><span class="num">03</span><h3>Segurança e sistemas</h3><p>Gestão de acessos, backups, LGPD e integrações via Webservice.</p></article>
+<article class="soon">Mais áreas em breve</article></div></div>
+<div class="spot" id="destaque" hidden><p class="eyebrow">Projetos em destaque · abertos</p><h2>Alguns trabalhos, sem login</h2><p class="muted">Os demais projetos ficam na área restrita, com acesso enviado por e-mail.</p><div id="spot-list"></div></div></section>
 
 <section data-view id="v-curriculo"><div class="page"><h1>Currículo</h1>
 <p class="sub">Analista de Sistemas com experiência em suporte técnico de TI, implantação de softwares corporativos e gestão de processos operacionais.</p>
@@ -42,7 +45,7 @@
 <p><strong>Técnico em Analista de Banco de Dados</strong> (2020)<br><span class="muted">Instituto de Gestão e Tecnologia da Informação (IGTI)</span></p></div>
 <div><h3>Certificações</h3><ul class="mt"><li>Testes Automáticos e Curso Completo de Teste de Software (2022)</li><li>Programação de Software Básico (2022)</li><li>Introdução ao Banco de Dados MySQL (2020)</li></ul></div></div>
 <h2>Habilidades</h2><ul class="tags"><li>Suporte técnico 1º e 2º nível</li><li>Gestão de chamados (SLA)</li><li>Manutenção de hardware e periféricos</li><li>Segurança da informação e LGPD</li><li>Rotinas de backup e antivírus</li><li>Controle de inventário de TI</li><li>Sistemas operacionais e redes</li><li>Banco de dados MySQL</li><li>Integração XML e Webservice</li><li>Power BI</li><li>Pacote Office</li></ul>
-<h2>Contato</h2><p>E-mail: <a id="c-email" href="#"></a><br><span id="c-local"></span></p></div></section>
+<h2 id="contato">Contato</h2><p>E-mail: <a id="c-email" href="#"></a><br><span id="c-local"></span></p></div></section>
 
 <section data-view id="v-entrar"><div class="lb"><h1>Área restrita</h1><p class="muted">Entre com o usuário (ou e-mail) e a senha enviados a você para ver os dashboards.</p>
 <p id="login-ok" class="ok" role="status"></p>
@@ -64,6 +67,6 @@
 <p class="msg" id="adm-msg" role="status"></p><div id="adm"></div></div></section>
 <footer>© 2026 <span id="f-nome"></span></footer>
 </div>
-<script src="/app.js"></script>
+<script src="/app.js?v=3"></script>
 </body>
 </html>

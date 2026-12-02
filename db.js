@@ -45,6 +45,7 @@ async function init() {
       imagem TEXT NOT NULL DEFAULT '',
       ficticio BOOLEAN NOT NULL DEFAULT true
     );
+    ALTER TABLE dashboards ADD COLUMN IF NOT EXISTS publico BOOLEAN NOT NULL DEFAULT false;
     CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value JSONB NOT NULL);
     CREATE TABLE IF NOT EXISTS grupos (
       id SERIAL PRIMARY KEY,

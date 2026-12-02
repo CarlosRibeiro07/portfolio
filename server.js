@@ -106,6 +106,10 @@ app.get("/healthz", (q, s) => s.send("ok"));
 
 // ---- público ----
 app.get("/api/public", w(async (q, s) => { const { tel, ...p } = await getCfg(); s.json(p); }));
+// Dashboards que o administrador marcou como abertos: aparecem na página inicial sem login.
+app.get("/api/destaques", w(async (q, s) => {
+  s.json({ items: (await pool.query("SELECT id,titulo,setor,descricao,link,imagem,ficticio FROM dashboards WHERE publico ORDER BY pos,id LIMIT 3")).rows });
+}));
 app.get("/api/me", w(async (q, s) => { const u = await loadUser(q); s.json({ user: u ? await pub(u) : null }); }));
 
 const lim = (max) => rateLimit({ windowMs: 15 * 60 * 1000, limit: max, standardHeaders: true, legacyHeaders: false, message: { erro: "Muitas tentativas. Aguarde alguns minutos." } });
@@ -279,20 +283,20 @@ app.delete("/api/admin/grupos/:id", adm, w(async (q, s) => {
 
 // ---- administração: dashboards ----
 function dash(b) {
-  const o = { titulo: str(b.titulo, 120), setor: str(b.setor, 120), descricao: str(b.descricao, 2000), link: link(b.link), imagem: img(b.imagem), ficticio: b.ficticio !== false };
+  const o = { titulo: str(b.titulo, 120), setor: str(b.setor, 120), descricao: str(b.descricao, 2000), link: link(b.link), imagem: img(b.imagem), ficticio: b.ficticio !== false, publico: b.publico === true };
   if (!o.titulo) return { erro: "Informe o título." };
   if (o.link === null) return { erro: "O link do Power BI deve começar com https://" };
   if (o.imagem === null) return { erro: "Imagem inválida ou grande demais." };
   return { o };
 }
-const cols = (o) => [o.titulo, o.setor, o.descricao, o.link, o.imagem, o.ficticio];
+const cols = (o) => [o.titulo, o.setor, o.descricao, o.link, o.imagem, o.ficticio, o.publico];
 async function setTelaGrupos(c, chave, gids) {
   const t = (await c.query("SELECT id FROM telas WHERE chave=$1", [chave])).rows[0];
   await c.query("DELETE FROM grupos_telas WHERE tela_id=$1", [t.id]);
   await c.query("INSERT INTO grupos_telas(grupo_id,tela_id) SELECT id,$1::int FROM grupos WHERE id = ANY($2::int[]) AND NOT sistema", [t.id, gids]);
 }
 app.get("/api/admin/dashboards", adm, w(async (q, s) => {
-  const r = await pool.query(`SELECT d.id,d.titulo,d.setor,d.descricao,d.link,d.imagem,d.ficticio,
+  const r = await pool.query(`SELECT d.id,d.titulo,d.setor,d.descricao,d.link,d.imagem,d.ficticio,d.publico,
     COALESCE((SELECT array_agg(gt.grupo_id) FROM telas t JOIN grupos_telas gt ON gt.tela_id=t.id WHERE t.chave='dashboard:'||d.id),'{}') AS grupos
     FROM dashboards d ORDER BY d.pos,d.id`);
   s.json({ items: r.rows });
@@ -300,7 +304,7 @@ app.get("/api/admin/dashboards", adm, w(async (q, s) => {
 app.post("/api/admin/dashboards", adm, w(async (q, s) => {
   const { o, erro } = dash(q.body); if (erro) return s.status(400).json({ erro });
   await tx(async (c) => {
-    const r = await c.query("INSERT INTO dashboards(pos,titulo,setor,descricao,link,imagem,ficticio) VALUES((SELECT COALESCE(MAX(pos),0)+1 FROM dashboards),$1,$2,$3,$4,$5,$6) RETURNING id", cols(o));
+    const r = await c.query("INSERT INTO dashboards(pos,titulo,setor,descricao,link,imagem,ficticio,publico) VALUES((SELECT COALESCE(MAX(pos),0)+1 FROM dashboards),$1,$2,$3,$4,$5,$6,$7) RETURNING id", cols(o));
     const chave = "dashboard:" + r.rows[0].id;
     await c.query("INSERT INTO telas(chave,nome,tipo) VALUES($1,$2,'dashboard')", [chave, o.titulo]);
     await setTelaGrupos(c, chave, ids(q.body.grupos));
@@ -311,7 +315,7 @@ app.put("/api/admin/dashboards/:id", adm, w(async (q, s) => {
   const { o, erro } = dash(q.body); if (erro) return s.status(400).json({ erro });
   const id = Number(q.params.id), chave = "dashboard:" + id;
   await tx(async (c) => {
-    const r = await c.query("UPDATE dashboards SET titulo=$1,setor=$2,descricao=$3,link=$4,imagem=$5,ficticio=$6 WHERE id=$7", [...cols(o), id]);
+    const r = await c.query("UPDATE dashboards SET titulo=$1,setor=$2,descricao=$3,link=$4,imagem=$5,ficticio=$6,publico=$7 WHERE id=$8", [...cols(o), id]);
     if (!r.rowCount) return;
     await c.query("INSERT INTO telas(chave,nome,tipo) VALUES($1,$2,'dashboard') ON CONFLICT (chave) DO UPDATE SET nome=EXCLUDED.nome", [chave, o.titulo]);
     if (Array.isArray(q.body.grupos)) await setTelaGrupos(c, chave, ids(q.body.grupos));
