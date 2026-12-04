@@ -10,6 +10,7 @@ const { pool, init, DEFAULT_CFG } = require("./db");
 const { enviar } = require("./mail");
 
 const prod = process.env.NODE_ENV === "production";
+const CONTACT_TO = process.env.CONTACT_TO || "ribeirojc93@gmail.com";
 if (!process.env.DATABASE_URL || !process.env.SESSION_SECRET) {
   console.error("Defina DATABASE_URL e SESSION_SECRET.");
   process.exit(1);
@@ -127,6 +128,23 @@ app.post("/api/login", lim(10), w(async (q, s) => {
   });
 }));
 app.post("/api/logout", (q, s) => q.session.destroy(() => { s.clearCookie("sid"); s.json({ ok: true }); }));
+
+// ---- formulário de contato ----
+// A mensagem é sempre gravada no banco (aba Mensagens do admin) e depois enviada por e-mail para CONTACT_TO.
+app.post("/api/contato", lim(5), w(async (q, s) => {
+  if (str(q.body.site, 100)) return s.json({ ok: true }); // campo-isca: robôs preenchem, pessoas não
+  const nome = str(q.body.nome, 120), email = str(q.body.email, 160).toLowerCase(), texto = str(q.body.mensagem, 3000);
+  if (!nome) return s.status(400).json({ erro: "Informe o seu nome." });
+  if (!EMAIL.test(email)) return s.status(400).json({ erro: "Informe um e-mail válido para eu poder responder." });
+  if (texto.length < 5) return s.status(400).json({ erro: "Escreva a sua mensagem." });
+  const id = (await pool.query("INSERT INTO mensagens(nome,email,texto) VALUES($1,$2,$3) RETURNING id", [nome, email, texto])).rows[0].id;
+  let ok = false;
+  try { ok = await enviar(CONTACT_TO, "Novo contato pelo portfólio", `Nome: ${nome}\nE-mail: ${email}\n\n${texto}`, email); }
+  catch (er) { console.error("Falha ao enviar o e-mail do contato:", er.message); }
+  if (ok) await pool.query("UPDATE mensagens SET enviado=true WHERE id=$1", [id]);
+  else console.warn("Mensagem " + id + " salva, mas o e-mail não foi enviado (confira RESEND_API_KEY e MAIL_FROM).");
+  s.json({ ok: true });
+}));
 
 // ---- esqueci minha senha ----
 const baseUrl = (q) => (process.env.APP_URL || process.env.RENDER_EXTERNAL_URL || `${q.protocol}://${q.get("host")}`).replace(/\/+$/, "");
@@ -278,6 +296,15 @@ app.delete("/api/admin/grupos/:id", adm, w(async (q, s) => {
   const id = Number(q.params.id), g = (await pool.query("SELECT sistema FROM grupos WHERE id=$1", [id])).rows[0];
   if (g && g.sistema) return s.status(400).json({ erro: "O grupo admin é fixo e não pode ser excluído." });
   await pool.query("DELETE FROM grupos WHERE id=$1", [id]);
+  s.json({ ok: true });
+}));
+
+// ---- administração: mensagens do formulário de contato ----
+app.get("/api/admin/mensagens", adm, w(async (q, s) => {
+  s.json({ items: (await pool.query("SELECT id,nome,email,texto,enviado,criado_em FROM mensagens ORDER BY id DESC LIMIT 200")).rows });
+}));
+app.delete("/api/admin/mensagens/:id", adm, w(async (q, s) => {
+  await pool.query("DELETE FROM mensagens WHERE id=$1", [Number(q.params.id)]);
   s.json({ ok: true });
 }));
 

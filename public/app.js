@@ -51,6 +51,7 @@ function renderPub() {
   var L = $("h-links"); L.textContent = "";
   [["LinkedIn", c.linkedin], ["GitHub", c.github]].forEach(function (x) { if (https(x[1])) L.append(el("a", { href: x[1], target: "_blank", rel: "noopener", text: x[0] })); });
   var m = $("c-email"); m.textContent = c.email; m.setAttribute("href", "mailto:" + c.email); $("c-local").textContent = c.local;
+  var cm = $("ct-mail"); cm.textContent = c.email; cm.setAttribute("href", "mailto:" + c.email);
 }
 function renderPanel() {
   var s = $("side"); s.textContent = "";
@@ -70,22 +71,42 @@ async function loadPanel() {
   try { var d = await api("/api/dashboards"); list = d.items; tel = d.tel || ""; renderPanel(); }
   catch (e) { if (e.status === 401) { me = null; route(); } }
 }
+var ANCORAS = { sobre: 1, experiencia: 1, projetos: 1, contato: 1 };
 function route() {
   var raw = location.hash.slice(1) || "inicio";
   // O link do e-mail traz o código depois de "redefinir="; ele é guardado e removido da barra de endereço.
   if (raw.indexOf("redefinir=") === 0) { tokenReset = raw.slice(10); history.replaceState(null, "", "#redefinir"); raw = "redefinir"; }
+  if (raw === "areas") raw = "projetos";
   var h = raw, alvo = null, adm = me && me.role === "admin";
-  if (h === "areas") { h = "inicio"; alvo = "areas"; } else if (h === "contato") { h = "curriculo"; alvo = "contato"; }
-  if (["inicio", "curriculo", "entrar", "esqueci", "redefinir", "painel", "admin"].indexOf(h) < 0) { h = "inicio"; alvo = null; }
+  if (ANCORAS[h]) { alvo = h; h = "inicio"; }
+  if (["inicio", "curriculo", "entrar", "esqueci", "redefinir", "painel", "admin"].indexOf(h) < 0) h = "inicio";
   if (h === "redefinir" && !tokenReset) h = "esqueci";
   if (h === "painel" && !me) h = "entrar"; if ((h === "entrar" || h === "esqueci") && me) h = "painel"; if (h === "admin" && !adm) h = "inicio";
-  var hash = alvo && (h === "inicio" || h === "curriculo") ? raw : h;
+  var hash = alvo && h === "inicio" ? alvo : h;
   if (location.hash !== "#" + hash) history.replaceState(null, "", "#" + hash);
   Array.prototype.forEach.call(document.querySelectorAll("[data-view]"), function (v) { v.classList.toggle("on", v.id === "v-" + h); });
-  Array.prototype.forEach.call(document.querySelectorAll("[data-nav]"), function (a) { if (a.dataset.nav === hash) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current"); });
+  Array.prototype.forEach.call(document.querySelectorAll("[data-nav]"), function (x) { if (x.dataset.nav === hash) x.setAttribute("aria-current", "page"); else x.removeAttribute("aria-current"); });
   var n = $("navlogin"); n.textContent = me ? "Meu painel" : "Entrar"; n.setAttribute("href", me ? "#painel" : "#entrar"); $("navadm").hidden = !adm;
   if (h === "painel") loadPanel(); if (h === "admin") renderAdmin();
-  var t = alvo && $(alvo); if (t) t.scrollIntoView(); else window.scrollTo(0, 0);
+  var t = alvo && h === "inicio" && $(alvo); if (t) t.scrollIntoView(); else window.scrollTo(0, 0);
+}
+function temaUi() {
+  var d = document.documentElement.getAttribute("data-theme") === "dark", b = $("tema");
+  b.textContent = d ? "Claro" : "Escuro"; b.setAttribute("aria-label", d ? "Ativar modo claro" : "Ativar modo escuro"); b.setAttribute("aria-pressed", d ? "true" : "false");
+}
+function tema() {
+  var t = document.documentElement.getAttribute("data-theme") === "dark" ? "light" : "dark";
+  document.documentElement.setAttribute("data-theme", t); try { localStorage.setItem("tema", t); } catch (e) {} temaUi();
+}
+async function contato(ev) {
+  ev.preventDefault();
+  var m = $("ct-st"), b = $("ct-btn"); m.className = ""; m.textContent = ""; b.disabled = true; b.textContent = "Enviando...";
+  try {
+    await api("/api/contato", "POST", { nome: $("ct-nome").value, email: $("ct-email").value, mensagem: $("ct-msg").value, site: $("ct-site").value });
+    $("ct-nome").value = ""; $("ct-email").value = ""; $("ct-msg").value = "";
+    m.className = "ok"; m.textContent = "Mensagem enviada! Obrigado pelo contato, responderei em breve.";
+  } catch (e) { m.textContent = e.message; }
+  b.disabled = false; b.textContent = "Enviar mensagem";
 }
 async function carregaDestaques() {
   try {
@@ -248,12 +269,22 @@ function formDash(b, ds, gs) {
       try { if (novo) await api("/api/admin/dashboards", "POST", w); else await api("/api/admin/dashboards/" + d.id, "PUT", w); editId = null; await renderAdmin(); msg("Dashboard salvo."); } catch (e) { msg(e.message, 1); } } }),
       btn("Cancelar", function () { editId = null; renderAdmin(); })])]));
 }
+async function tabMsgs(b) {
+  var r = await api("/api/admin/mensagens");
+  b.append(el("p", { class: "muted", text: "Mensagens enviadas pelo formulário de contato. Todas ficam salvas aqui, mesmo que o e-mail não tenha sido enviado." }));
+  if (!r.items.length) b.append(el("p", { class: "muted", text: "Nenhuma mensagem ainda." }));
+  r.items.forEach(function (m) {
+    b.append(el("div", { class: "row" }, [el("span", { class: "info" }, [el("strong", { text: m.nome }),
+      el("span", { class: "muted small", text: m.email + " · " + new Date(m.criado_em).toLocaleString("pt-BR") + " · " + (m.enviado ? "e-mail enviado" : "e-mail NÃO enviado") }), el("span", { class: "txt", text: m.texto })]),
+      el("span", { class: "acts" }, [el("a", { class: "sm", href: "mailto:" + m.email, text: "Responder" }), apagar("m" + m.id, "/api/admin/mensagens/" + m.id, "Mensagem excluída.")])]));
+  });
+}
 async function renderAdmin() {
   var b = $("adm"); b.textContent = ""; msg("");
-  b.append(el("div", { class: "tabs" }, [["perfil", "Perfil"], ["users", "Usuários"], ["grupos", "Grupos"], ["dash", "Dashboards"]].map(function (x) {
+  b.append(el("div", { class: "tabs" }, [["perfil", "Perfil"], ["users", "Usuários"], ["grupos", "Grupos"], ["dash", "Dashboards"], ["msgs", "Mensagens"]].map(function (x) {
     return el("button", { type: "button", "aria-pressed": tab === x[0] ? "true" : "false", text: x[1], onclick: function () { tab = x[0]; armed = null; editId = null; renderAdmin(); } }); })));
   var c = el("div"); b.append(c);
-  try { if (tab === "perfil") { tel = tel || (await api("/api/dashboards")).tel || ""; tabPerfil(c); } else if (tab === "users") await tabUsers(c); else if (tab === "grupos") await tabGrupos(c); else await tabDash(c); }
+  try { if (tab === "perfil") { tel = tel || (await api("/api/dashboards")).tel || ""; tabPerfil(c); } else if (tab === "users") await tabUsers(c); else if (tab === "grupos") await tabGrupos(c); else if (tab === "msgs") await tabMsgs(c); else await tabDash(c); }
   catch (e) { if (e.status === 401) { me = null; route(); } else msg(e.message, 1); }
 }
 
@@ -263,6 +294,8 @@ $("esq-btn").addEventListener("click", esqueci);
 $("fe").addEventListener("keydown", function (ev) { if (ev.key === "Enter") esqueci(); });
 $("red-btn").addEventListener("click", redefinir);
 $("n2").addEventListener("keydown", function (ev) { if (ev.key === "Enter") redefinir(); });
+$("tema").addEventListener("click", tema); temaUi();
+$("ct-form").addEventListener("submit", contato);
 window.addEventListener("hashchange", route);
 (async function () {
   try { var r = await Promise.all([api("/api/public"), api("/api/me")]); cfg = r[0]; me = r[1].user; } catch (e) { cfg = { nome: "José Carlos Ribeiro dos Santos", cargo: "", local: "", intro: "", email: "" }; }

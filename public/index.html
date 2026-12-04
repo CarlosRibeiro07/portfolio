@@ -4,27 +4,42 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>José Carlos Ribeiro dos Santos | Portfólio</title>
+<script src="/theme.js?v=4"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Source+Serif+4:wght@600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/style.css?v=3">
+<link rel="stylesheet" href="/style.css?v=4">
 </head>
 <body>
-<header><div class="bar"><a class="brand" id="brand" href="#inicio">José Carlos</a>
-<nav aria-label="Principal"><a href="#inicio" data-nav="inicio">Início</a><a href="#areas" data-nav="areas">Áreas</a><a href="#curriculo" data-nav="curriculo">Currículo</a><a href="#contato" data-nav="contato">Contato</a><a href="#admin" data-nav="admin" id="navadm" hidden>Admin</a></nav>
-<a class="login" href="#entrar" id="navlogin">Entrar</a></div></header>
-<div class="wrap">
-<section data-view id="v-inicio"><div class="hero"><div>
-<p class="eyebrow">Portfólio profissional</p><h1 id="h-nome"></h1><p class="role" id="h-cargo"></p><p id="h-intro"></p><p class="muted" id="h-local"></p>
-<div class="btns"><a class="btn" href="#curriculo">Ver currículo</a><a class="btn alt" href="#areas">Ver áreas de atuação</a><span id="h-links" class="btns nomt"></span></div></div>
-<div class="photo" id="foto" role="img" aria-label="Foto profissional"></div></div>
-<div class="areas" id="areas"><h2>Áreas de atuação</h2><p class="sub">Cada área tem os seus projetos. Novas áreas entram aqui.</p>
-<div class="cards">
+<header class="topbar"><a class="brand" id="brand" href="#inicio">José Carlos Ribeiro</a>
+<button type="button" class="tema" id="tema" aria-pressed="false" aria-label="Ativar modo escuro">Escuro</button>
+<a class="login" href="#entrar" id="navlogin">Entrar</a></header>
+<aside class="sb" aria-label="Menu lateral"><div class="who"><div class="photo" id="foto" role="img" aria-label="Foto profissional"></div><div><p class="nm" id="h-nome"></p><p class="rl" id="h-cargo"></p><p class="lc" id="h-local"></p></div></div>
+<nav aria-label="Principal"><a href="#inicio" data-nav="inicio">Início</a><a href="#sobre" data-nav="sobre">Sobre</a><a href="#experiencia" data-nav="experiencia">Experiência</a><a href="#projetos" data-nav="projetos">Projetos</a><a href="#contato" data-nav="contato">Contato</a><a href="#curriculo" data-nav="curriculo">Currículo</a><a href="#admin" data-nav="admin" id="navadm" hidden>Admin</a></nav>
+<div class="soc" id="h-links"></div></aside>
+<div class="main"><div class="wrap">
+<section data-view id="v-inicio">
+<div class="hero2" id="inicio"><p class="eyebrow">Portfólio profissional</p><h1>Análise e Desenvolvimento de Sistemas</h1><p class="lead" id="h-intro"></p>
+<div class="btns"><a class="btn" href="#projetos">Ver projetos</a><a class="btn alt" href="#curriculo">Ver currículo</a></div></div>
+<div class="blk" id="sobre"><p class="eyebrow">Sobre</p><div class="stats"><div class="c"><strong>2019</strong><span>em suporte de TI desde</span></div><div class="c"><strong>2</strong><span>formações</span></div><div class="c"><strong>3</strong><span>certificações</span></div></div></div>
+<div class="blk" id="experiencia"><p class="eyebrow">Experiência</p>
+<div class="c xp"><span class="when">Junho de 2019 – atual</span><h3>Analista de Suporte TI Pleno · Techmobil</h3></div>
+<div class="c xp"><span class="when">Setembro de 2018 – Junho de 2019</span><h3>Agente de Monitoramento · Cana Brava Resort</h3></div>
+<p class="mt"><a class="btn alt" href="#curriculo">Ver currículo completo</a></p></div>
+<div class="blk" id="projetos"><p class="eyebrow">Projetos</p><div class="cards">
 <article><span class="num">01</span><h3>Suporte técnico de TI</h3><p>Atendimento, gestão de chamados e orientação de usuários.</p></article>
 <article><span class="num">02</span><h3>Dados e Power BI</h3><p>Dashboards com informações de diferentes setores de empresas. Ficam na área restrita, com acesso enviado por e-mail.</p><a href="#painel">Ver dashboards</a></article>
 <article><span class="num">03</span><h3>Segurança e sistemas</h3><p>Gestão de acessos, backups, LGPD e integrações via Webservice.</p></article>
-<article class="soon">Mais áreas em breve</article></div></div>
-<div class="spot" id="destaque" hidden><p class="eyebrow">Projetos em destaque · abertos</p><h2>Alguns trabalhos, sem login</h2><p class="muted">Os demais projetos ficam na área restrita, com acesso enviado por e-mail.</p><div id="spot-list"></div></div></section>
+<article class="soon">Mais áreas em breve</article></div>
+<div class="spot" id="destaque" hidden><p class="eyebrow">Projetos em destaque · abertos</p><h2>Alguns trabalhos, sem login</h2><p class="muted">Os demais projetos ficam na área restrita, com acesso enviado por e-mail.</p><div id="spot-list"></div></div></div>
+<div class="blk" id="contato"><p class="eyebrow">Contato</p>
+<form class="c ct" id="ct-form" novalidate><label for="ct-nome">Nome</label><input id="ct-nome" type="text" autocomplete="name" maxlength="120">
+<label for="ct-email">E-mail</label><input id="ct-email" type="email" autocomplete="email" maxlength="160">
+<label for="ct-msg">Mensagem</label><textarea id="ct-msg" rows="5" maxlength="3000"></textarea>
+<div class="hp" aria-hidden="true"><label for="ct-site">Não preencha este campo</label><input id="ct-site" type="text" tabindex="-1" autocomplete="off"></div>
+<p id="ct-st" role="status"></p><button class="btn" id="ct-btn" type="submit">Enviar mensagem</button></form>
+<p class="muted small mt">Prefere e-mail? Escreva para <a id="ct-mail" href="#"></a>.</p></div>
+</section>
 
 <section data-view id="v-curriculo"><div class="page"><h1>Currículo</h1>
 <p class="sub">Analista de Sistemas com experiência em suporte técnico de TI, implantação de softwares corporativos e gestão de processos operacionais.</p>
@@ -45,7 +60,7 @@
 <p><strong>Técnico em Analista de Banco de Dados</strong> (2020)<br><span class="muted">Instituto de Gestão e Tecnologia da Informação (IGTI)</span></p></div>
 <div><h3>Certificações</h3><ul class="mt"><li>Testes Automáticos e Curso Completo de Teste de Software (2022)</li><li>Programação de Software Básico (2022)</li><li>Introdução ao Banco de Dados MySQL (2020)</li></ul></div></div>
 <h2>Habilidades</h2><ul class="tags"><li>Suporte técnico 1º e 2º nível</li><li>Gestão de chamados (SLA)</li><li>Manutenção de hardware e periféricos</li><li>Segurança da informação e LGPD</li><li>Rotinas de backup e antivírus</li><li>Controle de inventário de TI</li><li>Sistemas operacionais e redes</li><li>Banco de dados MySQL</li><li>Integração XML e Webservice</li><li>Power BI</li><li>Pacote Office</li></ul>
-<h2 id="contato">Contato</h2><p>E-mail: <a id="c-email" href="#"></a><br><span id="c-local"></span></p></div></section>
+<h2>Contato</h2><p>E-mail: <a id="c-email" href="#"></a><br><span id="c-local"></span></p></div></section>
 
 <section data-view id="v-entrar"><div class="lb"><h1>Área restrita</h1><p class="muted">Entre com o usuário (ou e-mail) e a senha enviados a você para ver os dashboards.</p>
 <p id="login-ok" class="ok" role="status"></p>
@@ -66,7 +81,7 @@
 <section data-view id="v-admin"><div class="page"><h1>Administração</h1><p class="sub">Painel do administrador. As alterações ficam salvas no banco de dados assim que você clica em Salvar.</p>
 <p class="msg" id="adm-msg" role="status"></p><div id="adm"></div></div></section>
 <footer>© 2026 <span id="f-nome"></span></footer>
-</div>
-<script src="/app.js?v=3"></script>
+</div></div>
+<script src="/app.js?v=4"></script>
 </body>
 </html>

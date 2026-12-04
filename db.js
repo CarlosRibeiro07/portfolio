@@ -70,6 +70,14 @@ async function init() {
       tela_id INT NOT NULL REFERENCES telas(id) ON DELETE CASCADE,
       PRIMARY KEY (grupo_id, tela_id)
     );
+    CREATE TABLE IF NOT EXISTS mensagens (
+      id SERIAL PRIMARY KEY,
+      nome TEXT NOT NULL,
+      email TEXT NOT NULL,
+      texto TEXT NOT NULL,
+      enviado BOOLEAN NOT NULL DEFAULT false,
+      criado_em TIMESTAMPTZ NOT NULL DEFAULT now()
+    );
     CREATE TABLE IF NOT EXISTS reset_tokens (
       token_hash TEXT PRIMARY KEY,
       user_id INT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
